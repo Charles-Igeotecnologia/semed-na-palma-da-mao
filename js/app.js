@@ -207,6 +207,24 @@
     renderLegenda(); renderChips();
     if (rerender !== false) { renderCartoes(); renderPainel(); }
   }
+  const nFiltros = () => S.off.size + (S.etapa ? 1 : 0);
+  function limparFiltros(silencioso) {
+    const tinha = nFiltros();
+    S.off = new Set(); S.etapa = null; S.chip = 'todas';
+    aplicarFiltros();
+    if (!silencioso) toast(tinha ? 'Filtros removidos: todas as unidades estão visíveis.' : 'Não havia filtros ativos.');
+  }
+  function limparTudo() {
+    S.off = new Set(); S.etapa = null; S.chip = 'todas';
+    S.escola = null; S.bairro = null; S.vista = null; S.modo = 'explorar'; S.cmp = [null, null];
+    marcarSelecionada(); limparAneis();
+    if (S.medindo) alternarMedir(); else limparMedida();
+    $('#busca').value = ''; fecharSugestoes(); $('#bt-limpar-busca').hidden = true;
+    if (isMobile()) { S.aba = 'mapa'; altura('peek'); }
+    restyleBairros(); renderModos(); renderAbas(); aplicarFiltros(); atualizarURL();
+    map.flyToBounds(camBairros.getBounds(), Object.assign({}, enquadra(), { duration: 0.6 }));
+    toast('Filtros, seleção e medição limpos.');
+  }
   function soTipo(k) { S.off = new Set(TIPOS.map((t) => t.k).filter((t) => t !== k)); }
   function chipRapido(id) {
     S.chip = id;
@@ -332,13 +350,14 @@
   function renderLegenda() {
     const tot = {}; E.forEach((e) => { tot[e.tipo] = (tot[e.tipo] || 0) + 1; });
     let h = TIPOS.filter((t) => tot[t.k]).map((t) => `<button type="button" class="chip-tipo" data-acao="tipo" data-tipo="${esc(t.k)}" aria-pressed="${!S.off.has(t.k)}">${sim(t.k)}${esc(t.k)} <span class="n">${tot[t.k]}</span></button>`).join('');
+    if (nFiltros()) h += `<button type="button" class="pill-limpar" data-acao="limpar-filtros">${ic('borracha', 'sm')}Limpar filtros (${nFiltros()})</button>`;
     if (S.etapa) h += `<button type="button" class="pill-filtro" data-acao="limpar-etapa" aria-label="Remover filtro ${esc(S.etapa)}">Só ${esc(S.etapa)}<span class="x">${ic('x', 'sm')}</span></button>`;
     $('#legenda-filtro').innerHTML = h;
     ajustarLayout();
   }
   function renderChips() {
     const defs = [['todas', 'Todas'], ['escolas', 'Escolas'], ['cmei', 'CMEI'], ['creches', 'Creches'], ['eja', 'EJA']];
-    $('#chips-rapidos').innerHTML = defs.map(([id, l]) => `<button type="button" data-acao="chip" data-chip="${id}" aria-pressed="${S.chip === id}">${l}</button>`).join('');
+    $('#chips-rapidos').innerHTML = (nFiltros() ? `<button type="button" class="limpar-chip" data-acao="limpar-filtros">✕ Limpar filtros</button>` : '') + defs.map(([id, l]) => `<button type="button" data-acao="chip" data-chip="${id}" aria-pressed="${S.chip === id}">${l}</button>`).join('');
   }
   function renderAbas() {
     document.querySelectorAll('#abas button').forEach((b) => { if (b.dataset.aba === S.aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -538,6 +557,7 @@
         ${TIPOS.filter((t) => tot[t.k]).map((t) => `<div class="linha-sw" style="min-height:44px"><span style="display:flex;align-items:center;gap:10px">${sim(t.k)}<span>${esc(t.k)} <span class="sub">· ${tot[t.k]}</span></span></span>
           <button type="button" class="sw" role="switch" aria-checked="${!S.off.has(t.k)}" aria-label="Mostrar ${esc(t.k)}" data-acao="tipo" data-tipo="${esc(t.k)}"></button></div>`).join('')}
       </div>
+      ${nFiltros() ? `<button type="button" class="btn bloco" data-acao="limpar-filtros">${ic('borracha')}Limpar filtros (${nFiltros()})</button>` : ''}
       <div class="linha-sw"><span class="t"><b>Tema escuro</b><small>Interface com fundo escuro</small></span><button type="button" class="sw" role="switch" aria-checked="${S.tema === 'escuro'}" aria-label="Tema escuro" data-acao="tema"></button></div>
       ${btnImprimir('Imprimir ou salvar PDF do mapa')}`;
   }
@@ -597,10 +617,11 @@
     { re: /ANOS INICIAIS|1\S? AO 5/, id: 'ai', label: 'Só com Anos Iniciais', run: () => { S.etapa = 'Anos Iniciais'; } },
     { re: /\bCOMPAR/, id: 'comparar', label: 'Comparar bairros', run: () => setModo('comparar') },
     { re: /\bACESSO\b|\bA PE\b|CAMINHAD/, id: 'acesso', label: 'Acesso a pé', run: () => setModo('acesso') },
+    { re: /\bLIMPA|\bTODAS\b|SEM FILTRO|REMOVER FILTRO/, id: 'limpar', label: 'Limpar filtros e seleção', run: () => limparTudo() },
     { re: /\bIMPRIM|\bPDF\b/, id: 'pdf', label: 'Imprimir ou salvar PDF', run: () => abrirRelatorio() }
   ];
-  const PADRAO = ['perto', 'comparar', 'eja', 'acesso'];
-  const PARADAS = new Set(['NO', 'NA', 'NOS', 'NAS', 'EM', 'DE', 'DA', 'DO', 'DAS', 'DOS', 'MIM', 'PERTO', 'PROXIMO', 'PROXIMA', 'PROXIMAS', 'PROXIMOS', 'ESCOLAS', 'UNIDADES', 'BAIRRO', 'COM', 'SO', 'SOMENTE', 'A', 'O', 'AS', 'OS', 'QUE', 'TEM', 'CRECHES', 'CRECHE', 'CMEI', 'EJA', 'COMPARAR', 'ACESSO', 'PE', 'IMPRIMIR', 'PDF']);
+  const PADRAO = ['perto', 'comparar', 'eja', 'acesso', 'limpar'];
+  const PARADAS = new Set(['NO', 'NA', 'NOS', 'NAS', 'EM', 'DE', 'DA', 'DO', 'DAS', 'DOS', 'MIM', 'PERTO', 'PROXIMO', 'PROXIMA', 'PROXIMAS', 'PROXIMOS', 'ESCOLAS', 'UNIDADES', 'BAIRRO', 'COM', 'SO', 'SOMENTE', 'A', 'O', 'AS', 'OS', 'QUE', 'TEM', 'CRECHES', 'CRECHE', 'CMEI', 'EJA', 'COMPARAR', 'ACESSO', 'PE', 'IMPRIMIR', 'PDF', 'LIMPAR', 'TODAS', 'FILTRO', 'FILTROS']);
   let sugAtual = [], sugIdx = -1;
 
   function buscar(qRaw) {
@@ -619,7 +640,7 @@
       } });
     }
     (intents.length ? intents : (q ? [] : INTENCOES.filter((i) => PADRAO.includes(i.id)))).forEach((i) =>
-      res.push({ sec: 'Ações rápidas', ic: i.id === 'perto' ? 'local' : i.id === 'comparar' ? 'comparar' : i.id === 'acesso' ? 'pe' : i.id === 'pdf' ? 'imprimir' : 'filtro', t: i.label, s: '', run: () => { if (['eja', 'creche', 'cmei', 'ei', 'af', 'ai'].includes(i.id)) { S.off = new Set(); S.etapa = null; i.run(); aplicarFiltros(); } else i.run(); } }));
+      res.push({ sec: 'Ações rápidas', ic: i.id === 'perto' ? 'local' : i.id === 'comparar' ? 'comparar' : i.id === 'acesso' ? 'pe' : i.id === 'pdf' ? 'imprimir' : i.id === 'limpar' ? 'borracha' : 'filtro', t: i.label, s: '', run: () => { if (['eja', 'creche', 'cmei', 'ei', 'af', 'ai'].includes(i.id)) { S.off = new Set(); S.etapa = null; i.run(); aplicarFiltros(); } else i.run(); } }));
     if (tokens.length) {
       let es = E.filter((e) => tokens.every((t) => e.hay.includes(t)));
       if (S.voce) es.sort((a, b) => distM(S.voce, a) - distM(S.voce, b));
@@ -799,6 +820,8 @@
       case 'aba': irAba(d.aba); break;
       case 'chip': chipRapido(d.chip); break;
       case 'tipo': if (S.off.has(d.tipo)) S.off.delete(d.tipo); else S.off.add(d.tipo); S.chip = S.off.size ? '' : 'todas'; aplicarFiltros(); break;
+      case 'limpar-filtros': limparFiltros(); break;
+      case 'limpar-tudo': limparTudo(); break;
       case 'limpar-etapa': S.etapa = null; S.chip = 'todas'; aplicarFiltros(); break;
       case 'base': setBase(d.base); renderPainel(); break;
       case 'tema': S.tema = S.tema === 'escuro' ? 'claro' : 'escuro'; document.documentElement.dataset.tema = S.tema; armazem.set('semed-tema', S.tema); renderPainel(); break;
@@ -862,6 +885,7 @@
   $('#bt-medir').addEventListener('click', alternarMedir);
   $('#bt-imprimir').addEventListener('click', abrirRelatorio);
   $('#bt-cartoes').addEventListener('click', alternarCartoes);
+  $('#bt-limpar-tudo').addEventListener('click', limparTudo);
   aplicarRecolhido();
   $('#bt-camadas').addEventListener('click', () => { S.vista = S.vista === 'camadas' ? null : 'camadas'; renderAbas(); renderPainel(); });
   $('#bt-sobre').addEventListener('click', () => { S.vista = S.vista === 'sobre' ? null : 'sobre'; renderPainel(); });
