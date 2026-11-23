@@ -30,6 +30,11 @@
     'ZONA NORTE': '#f87171', 'ZONA SUL': '#f472b6', 'ZONA LESTE': '#4ade80', 'ZONA OESTE': '#facc15',
     'ZONA CENTRO-SUL': '#38bdf8', 'ZONA CENTRO-OESTE': '#c084fc', 'ZONA RURAL': '#a7f3d0'
   };
+  // Divisões Distritais Zonais (DDZ) — vínculo administrativo das unidades (tabela 02_TABELAS)
+  const DDZS = {
+    'DDZ NORTE': '#ef4444', 'DDZ SUL': '#ec4899', 'DDZ LESTE I': '#22c55e', 'DDZ LESTE II': '#0d9488',
+    'DDZ OESTE': '#eab308', 'DDZ CENTRO-SUL': '#3b82f6', 'DDZ RURAL': '#a16207'
+  };
   const GLOSSARIO = [
     ['CMEI', 'Centro Municipal de Educação Infantil.'],
     ['Creche', 'Unidade que atende crianças de 0 a 3 anos.'],
@@ -37,7 +42,8 @@
     ['Educação Infantil', 'Creche e pré-escola.'],
     ['Anos Iniciais', 'Ensino fundamental do 1º ao 5º ano.'],
     ['Anos Finais', 'Ensino fundamental do 6º ao 9º ano.'],
-    ['EJA', 'Educação de Jovens e Adultos.']
+    ['EJA', 'Educação de Jovens e Adultos.'],
+    ['DDZ', 'Divisão Distrital Zonal: unidade administrativa da SEMED a que a escola pertence. Uma escola em bairro urbano pode pertencer à DDZ Rural.']
   ];
 
   /* ================= UTILITÁRIOS ================= */
@@ -55,6 +61,7 @@
   const digitos = (s) => String(s || '').replace(/\D/g, '');
   const telIntl = (s) => { const d = digitos(s); return d.length >= 10 ? (d.startsWith('55') ? d : '55' + d) : ''; };
   const MINUS = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E']);
+  const nomeDDZ = (s) => (s ? 'DDZ ' + String(s).replace(/^DDZ\s*/i, '').toLowerCase().split(' ').map((w) => (/^[ivx]+$/.test(w) ? w.toUpperCase() : w.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('-'))).join(' ') : '—');
   const titulo = (s) => String(s || '').toLowerCase().split(' ').map((w, i) => {
     if (/^[ivx]+$/.test(w)) return w.toUpperCase();
     if (i > 0 && MINUS.has(w.toUpperCase())) return w;
@@ -88,7 +95,7 @@
   /* ================= ESTADO ================= */
   const S = {
     modo: 'explorar', escola: null, bairro: null, cmp: [null, null], vista: null, aba: 'mapa',
-    off: new Set(), etapa: null, chip: 'todas', voce: null, base: 'sat',
+    off: new Set(), etapa: null, ddz: null, chip: 'todas', voce: null, base: 'sat',
     camadas: { esc: true, bai: true, rot: false, loc: false, zon: false },
     medindo: false, tema: armazem.get('semed-tema') || 'claro', recolhido: armazem.get('semed-cartoes') === 'recolhido', painelRecolhido: armazem.get('semed-painel') === 'recolhido'
   };
@@ -187,7 +194,7 @@
     });
     E = dE.features.map((f) => {
       const p = f.properties; const [lng, lat] = f.geometry.coordinates;
-      const e = { id: p.SIGEAM, p, lat, lng, tipo: p.TIPO, bkey: norm(p.BAIRRO), hay: norm([p.NOME, p.SIGEAM, p.BAIRRO, p.LOCALIDADE, p.ETAPAS, p.TIPO, p.ENDERECO].join(' ')) };
+      const e = { id: p.SIGEAM, p, lat, lng, tipo: p.TIPO, bkey: norm(p.BAIRRO), hay: norm([p.NOME, p.SIGEAM, p.BAIRRO, p.LOCALIDADE, p.ETAPAS, p.TIPO, p.ENDERECO, p.DDZ].join(' ')) };
       e.marker = L.marker([lat, lng], { icon: iconeTipo(p.TIPO, false), title: p.NOME, alt: p.NOME, riseOnHover: true });
       e.marker.on('click', () => { if (!S.medindo) selecionarEscola(e); });
       if (!porBairro.has(e.bkey)) porBairro.set(e.bkey, []);
@@ -200,22 +207,22 @@
   }
 
   /* ================= FILTROS ================= */
-  const passa = (e) => !S.off.has(e.tipo) && (!S.etapa || temEtapa(e.p, S.etapa));
+  const passa = (e) => !S.off.has(e.tipo) && (!S.etapa || temEtapa(e.p, S.etapa)) && (!S.ddz || e.p.DDZ === S.ddz);
   function aplicarFiltros(rerender) {
     grupo.clearLayers();
     if (S.camadas.esc) grupo.addLayers(E.filter(passa).map((e) => e.marker));
     renderLegenda(); renderChips();
     if (rerender !== false) { renderCartoes(); renderPainel(); }
   }
-  const nFiltros = () => S.off.size + (S.etapa ? 1 : 0);
+  const nFiltros = () => S.off.size + (S.etapa ? 1 : 0) + (S.ddz ? 1 : 0);
   function limparFiltros(silencioso) {
     const tinha = nFiltros();
-    S.off = new Set(); S.etapa = null; S.chip = 'todas';
+    S.off = new Set(); S.etapa = null; S.ddz = null; S.chip = 'todas';
     aplicarFiltros();
     if (!silencioso) toast(tinha ? 'Filtros removidos: todas as unidades estão visíveis.' : 'Não havia filtros ativos.');
   }
   function limparTudo() {
-    S.off = new Set(); S.etapa = null; S.chip = 'todas';
+    S.off = new Set(); S.etapa = null; S.ddz = null; S.chip = 'todas';
     S.escola = null; S.bairro = null; S.vista = null; S.modo = 'explorar'; S.cmp = [null, null];
     marcarSelecionada(); limparAneis();
     if (S.medindo) alternarMedir(); else limparMedida();
@@ -244,7 +251,7 @@
   }
   function selecionarEscola(e, opt) {
     opt = opt || {};
-    if (!passa(e)) { S.off = new Set(); S.etapa = null; S.chip = 'todas'; aplicarFiltros(false); }
+    if (!passa(e)) { S.off = new Set(); S.etapa = null; S.ddz = null; S.chip = 'todas'; aplicarFiltros(false); }
     S.escola = e; S.vista = null;
     if (BAI.has(e.bkey) && S.modo !== 'comparar') S.bairro = e.bkey;
     marcarSelecionada(); restyleBairros();
@@ -351,6 +358,7 @@
     const tot = {}; E.forEach((e) => { tot[e.tipo] = (tot[e.tipo] || 0) + 1; });
     let h = TIPOS.filter((t) => tot[t.k]).map((t) => `<button type="button" class="chip-tipo" data-acao="tipo" data-tipo="${esc(t.k)}" aria-pressed="${!S.off.has(t.k)}">${sim(t.k)}${esc(t.k)} <span class="n">${tot[t.k]}</span></button>`).join('');
     if (nFiltros()) h += `<button type="button" class="pill-limpar" data-acao="limpar-filtros">${ic('borracha', 'sm')}Limpar filtros (${nFiltros()})</button>`;
+    if (S.ddz) h += `<button type="button" class="pill-filtro" data-acao="ddz" data-ddz="${esc(S.ddz)}" aria-label="Remover filtro ${esc(nomeDDZ(S.ddz))}">Só ${esc(nomeDDZ(S.ddz))}<span class="x">${ic('x', 'sm')}</span></button>`;
     if (S.etapa) h += `<button type="button" class="pill-filtro" data-acao="limpar-etapa" aria-label="Remover filtro ${esc(S.etapa)}">Só ${esc(S.etapa)}<span class="x">${ic('x', 'sm')}</span></button>`;
     $('#legenda-filtro').innerHTML = h;
     ajustarLayout();
@@ -436,6 +444,12 @@
     return { total: lista.length, t, et };
   }
 
+  function composicaoDDZ(lista) {
+    const d = {}; lista.forEach((e) => { if (e.p.DDZ) d[e.p.DDZ] = (d[e.p.DDZ] || 0) + 1; });
+    const ks = Object.keys(d).sort((a, b) => d[b] - d[a]);
+    if (!ks.length) return '';
+    return ks.length === 1 ? nomeDDZ(ks[0]) : ks.map((k) => `${nomeDDZ(k)} (${d[k]})`).join(' · ');
+  }
   function vFicha(e) {
     const p = e.p; const tel = telIntl(p.TELEFONE); const cel = telIntl(p.CELULAR_ESCOLA);
     const b = BAI.get(e.bkey);
@@ -452,6 +466,7 @@
         <dt>Bairro</dt><dd>${b ? `<a href="#" data-acao="bairro" data-key="${esc(b.key)}">${esc(b.nome)}</a>` : esc(p.BAIRRO || '—')}</dd>
         ${p.LOCALIDADE ? `<dt>Localidade</dt><dd>${esc(titulo(p.LOCALIDADE))}</dd>` : ''}
         <dt>Zona</dt><dd>${esc(titulo(p.ZONA || ''))}</dd>
+        <dt>DDZ</dt><dd>${p.DDZ ? `<a href="#" data-acao="ddz" data-ddz="${esc(p.DDZ)}" title="Mostrar só as unidades desta DDZ">${esc(nomeDDZ(p.DDZ))}</a>` : '—'}</dd>
         <dt>Telefone</dt><dd>${esc(p.TELEFONE || 'Não informado')}</dd>
         <dt>Celular</dt><dd>${esc(p.CELULAR_ESCOLA || 'Não informado')}</dd>
       </dl>
@@ -469,7 +484,8 @@
     const tiposNZ = TIPOS.filter((t) => c.t[t.k]);
     return `
       <div class="cab"><div><span class="rotulo-sel">Raio-X do bairro</span><h2>${esc(b.nome)}</h2>
-        <span class="sub">${esc(titulo(b.zona || ''))} · ${c.total} ${c.total === 1 ? 'unidade' : 'unidades'}</span></div>
+        <span class="sub">${esc(titulo(b.zona || ''))} · ${c.total} ${c.total === 1 ? 'unidade' : 'unidades'}</span>
+        ${c.total ? `<span class="sub">${esc(composicaoDDZ(lista))}</span>` : ''}</div>
         <button type="button" class="fechar" data-acao="fechar-bairro" aria-label="Fechar bairro">${ic('x')}</button></div>
       ${c.total ? `<div class="grade2">${tiposNZ.map((t) => num(c.t[t.k], c.t[t.k] === 1 ? t.k : t.plural)).join('')}</div>
         <div class="barras"><span class="rotulo-sec">Unidades que oferecem cada etapa</span>${ETAPAS.map((x) => barra(x.curto, c.et[x.k], c.total)).join('')}</div>`
@@ -479,13 +495,15 @@
       ${btnImprimir()}`;
   }
   function vRaioXManaus() {
-    const c = contagens(E); const z = {}; E.forEach((e) => { z[e.p.ZONA] = (z[e.p.ZONA] || 0) + 1; });
-    const zs = Object.keys(ZONAS).filter((k) => z[k]).sort((a, b) => z[b] - z[a]);
+    const c = contagens(E); const z = {}; E.forEach((e) => { if (e.p.DDZ) z[e.p.DDZ] = (z[e.p.DDZ] || 0) + 1; });
+    const ds = Object.keys(DDZS).filter((k) => z[k]).sort((a, b) => z[b] - z[a]);
+    const max = ds.length ? z[ds[0]] : 1;
     return `
       <div class="cab"><div><span class="rotulo-sec">Raio-X de Manaus</span><h2>${c.total} unidades educacionais</h2>
-        <span class="sub">${BAI.size} bairros · dados de ${DATA_DADOS}</span></div></div>
+        <span class="sub">${ds.length} DDZ · ${BAI.size} bairros · dados de ${DATA_DADOS}</span></div></div>
       <div class="grade2">${TIPOS.filter((t) => c.t[t.k]).slice(0, 4).map((t) => num(c.t[t.k], t.plural)).join('')}</div>
-      <div class="barras"><span class="rotulo-sec">Unidades por zona</span>${zs.map((k) => barra(titulo(k), z[k], zs.length ? z[zs[0]] : 1, ZONAS[k])).join('')}</div>
+      <div class="barras"><span class="rotulo-sec">Unidades por DDZ · toque para filtrar o mapa</span>
+        ${ds.map((k) => `<button type="button" class="barra barra-bt" data-acao="ddz" data-ddz="${esc(k)}" aria-pressed="${S.ddz === k}">${barra(nomeDDZ(k), z[k], max, DDZS[k]).replace(/^<div class="barra">|<\/div>$/g, '')}</button>`).join('')}</div>
       <div class="aviso">${ic('bairro')}Toque num bairro para ver o raio-x dele, ou numa unidade para abrir a ficha.</div>
       ${btnImprimir('Imprimir ou salvar PDF do mapa')}`;
   }
@@ -569,7 +587,7 @@
         <p class="sub" style="margin:0;line-height:1.5">Busque pelo nome da unidade, do bairro ou digite pedidos como “creches perto de mim”. No computador, use os modos <b>Explorar</b>, <b>Comparar</b> e <b>Acesso a pé</b>. O relatório em PDF traz links e QR code que abrem a unidade no mapa.</p></div>
       <div class="rel-sec" style="gap:8px"><h3>Glossário</h3><dl class="gloss">${GLOSSARIO.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl></div>
       <div class="rel-sec" style="gap:6px"><h3>Sobre os dados</h3>
-        <p class="sub" style="margin:0;line-height:1.5">${E.length} unidades educacionais, ${BAI.size} bairros e ${LOCS.length} localidades. Fonte: SEMED_NA_PALMA_DA_MAO.gdb, atualizado em ${DATA_DADOS}. Unidades fora do perímetro dos bairros aparecem como Zona Rural.</p>
+        <p class="sub" style="margin:0;line-height:1.5">${E.length} unidades educacionais, ${BAI.size} bairros e ${LOCS.length} localidades. Fonte: SEMED_NA_PALMA_DA_MAO.gdb, atualizado em ${DATA_DADOS}. Unidades fora do perímetro dos bairros aparecem como Zona Rural. A DDZ de cada unidade vem da tabela oficial de vínculo (Escolas ativas com endereço e DDZ).</p>
         <p class="sub" style="margin:0">DGTI - Geotecnologia · SEMED Manaus</p></div>`;
   }
 
@@ -668,6 +686,10 @@
     if (tokens.length) {
       let es = E.filter((e) => tokens.every((t) => e.hay.includes(t)));
       if (S.voce) es.sort((a, b) => distM(S.voce, a) - distM(S.voce, b));
+      Object.keys(DDZS).filter((k) => tokens.every((t) => norm(k).split(/\s+/).includes(t) || norm(k).includes(t) && t.length > 2)).forEach((k) => {
+        const n = E.filter((e) => e.p.DDZ === k).length;
+        res.push({ sec: 'DDZ', ic: 'filtro', t: nomeDDZ(k), s: `${n} unidades · filtrar o mapa`, run: () => { S.ddz = k; S.chip = ''; aplicarFiltros(); } });
+      });
       bairros.forEach((b) => res.push({ sec: 'Bairros', ic: 'bairro', t: b.nome, s: `${(porBairro.get(b.key) || []).length} unidades · ${titulo(b.zona || '')}`, run: () => selecionarBairro(b.key) }));
       es.slice(0, 6).forEach((e) => res.push({ sec: 'Unidades', sim: e.tipo, t: e.p.NOME, s: `${e.tipo} · ${e.p.BAIRRO || ''}`, d: S.voce ? fmtD(distM(S.voce, e)) : '', run: () => selecionarEscola(e) }));
       LOCS.filter((l) => tokens.every((t) => norm(l.nome).includes(t))).slice(0, 3).forEach((l) => res.push({ sec: 'Localidades', ic: 'mapa', t: titulo(l.nome), s: `${titulo(l.tipo || '')} · ${titulo(l.bairro || '')}`, run: () => {
@@ -727,8 +749,8 @@
   const linkNome = (e) => `<a href="${esc(linkEscola(e))}" title="Abrir esta unidade no mapa">${esc(e.p.NOME)}</a>`;
   function tabelaEscolas(lista, comDist) {
     if (!lista.length) return '<p style="margin:0;color:#475569">Nenhuma unidade.</p>';
-    return `<table class="rel-tab"><thead><tr><th>Unidade (link clicável)</th><th>Tipo</th><th>Etapas</th><th>Telefone</th>${comDist ? '<th class="n">Distância</th>' : ''}</tr></thead><tbody>
-      ${lista.map((x) => { const e = x.e || x; return `<tr><td>${linkNome(e)}</td><td>${esc(e.tipo)}</td><td>${esc(curta(e.p.ETAPAS) || '—')}</td><td>${esc(e.p.TELEFONE || e.p.CELULAR_ESCOLA || '—')}</td>${comDist ? `<td class="n">${fmtD(x.d)}</td>` : ''}</tr>`; }).join('')}
+    return `<table class="rel-tab"><thead><tr><th>Unidade (link clicável)</th><th>Tipo</th><th>DDZ</th><th>Etapas</th><th>Telefone</th>${comDist ? '<th class="n">Distância</th>' : ''}</tr></thead><tbody>
+      ${lista.map((x) => { const e = x.e || x; return `<tr><td>${linkNome(e)}</td><td>${esc(e.tipo)}</td><td>${esc(nomeDDZ(e.p.DDZ).replace('DDZ ', ''))}</td><td>${esc(curta(e.p.ETAPAS) || '—')}</td><td>${esc(e.p.TELEFONE || e.p.CELULAR_ESCOLA || '—')}</td>${comDist ? `<td class="n">${fmtD(x.d)}</td>` : ''}</tr>`; }).join('')}
     </tbody></table>`;
   }
   function blocoQR(url, legenda) {
@@ -746,6 +768,7 @@
         <dl class="rel-dados"><dt>Tipo</dt><dd>${esc(e.tipo)}</dd><dt>SIGEAM</dt><dd>${esc(e.id)}</dd>
           <dt>Etapas</dt><dd>${esc(etapasDe(p).join(', ') || 'Não informado')}</dd><dt>Endereço</dt><dd>${esc(p.ENDERECO || 'Não informado')}</dd>
           <dt>Bairro · Zona</dt><dd>${esc(p.BAIRRO || '—')} · ${esc(titulo(p.ZONA || ''))}</dd>
+          <dt>DDZ</dt><dd>${esc(nomeDDZ(p.DDZ))}</dd>
           <dt>Telefone</dt><dd>${esc(p.TELEFONE || 'Não informado')}</dd><dt>Celular</dt><dd>${esc(p.CELULAR_ESCOLA || 'Não informado')}</dd>
           <dt>Coordenadas</dt><dd>${e.lat.toFixed(6)}, ${e.lng.toFixed(6)} (WGS 84)</dd></dl>
         <div class="rel-links">${lApp ? `<a href="${esc(lApp)}">Abrir no SEMED na Palma da Mão ↗</a>` : ''}<a href="${esc(linkMaps(e.lat, e.lng))}">Ver no Google Maps ↗</a><a href="${esc(linkRota(e.lat, e.lng))}">Como chegar ↗</a></div></div>
@@ -758,6 +781,7 @@
       const b = BAI.get(S.bairro); const lista = (porBairro.get(S.bairro) || []).slice().sort((x, y) => x.p.NOME.localeCompare(y.p.NOME, 'pt-BR')); const c = contagens(lista);
       const lApp = linkApp({ bairro: b.nome });
       corpo += `<div class="rel-grid"><div class="rel-sec"><h3>${esc(b.nome)} · ${esc(titulo(b.zona || ''))} · ${c.total} unidades</h3>
+        ${c.total ? `<p style="margin:0;font-size:10pt">DDZ: ${esc(composicaoDDZ(lista))}</p>` : ''}
         <table class="rel-tab"><thead><tr><th>Indicador</th><th class="n">Unidades</th></tr></thead><tbody>
         ${TIPOS.filter((t) => c.t[t.k]).map((t) => `<tr><td>${esc(t.plural)}</td><td class="n">${c.t[t.k]}</td></tr>`).join('')}
         ${ETAPAS.map((x) => `<tr><td>Oferecem ${esc(x.curto)}</td><td class="n">${c.et[x.k]}</td></tr>`).join('')}</tbody></table></div>
@@ -844,6 +868,7 @@
       case 'aba': irAba(d.aba); break;
       case 'chip': chipRapido(d.chip); break;
       case 'tipo': if (S.off.has(d.tipo)) S.off.delete(d.tipo); else S.off.add(d.tipo); S.chip = S.off.size ? '' : 'todas'; aplicarFiltros(); break;
+      case 'ddz': if (ev) ev.preventDefault(); S.ddz = S.ddz === d.ddz ? null : d.ddz; S.chip = S.ddz ? '' : 'todas'; aplicarFiltros(); if (S.ddz) toast(`Mostrando só ${nomeDDZ(S.ddz)}: ${E.filter(passa).length} unidades.`); break;
       case 'limpar-filtros': limparFiltros(); break;
       case 'limpar-tudo': limparTudo(); break;
       case 'limpar-etapa': S.etapa = null; S.chip = 'todas'; aplicarFiltros(); break;

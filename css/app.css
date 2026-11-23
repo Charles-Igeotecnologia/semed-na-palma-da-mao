@@ -216,6 +216,9 @@ body.cartoes-recolhidos .toggle-cartoes svg { transform: rotate(180deg); }
 .barra .l b { font-weight: 600; }
 .barra .trilho { height: 8px; border-radius: 4px; background: var(--c-track); overflow: hidden; }
 .barra .trilho span { display: block; height: 100%; border-radius: 4px; background: var(--c-bar-a); }
+.barra-bt { width: calc(100% + 12px); border: 0; padding: 4px 6px; margin: -4px -6px; background: transparent; text-align: left; border-radius: 8px; color: inherit; }
+.barra-bt:hover { background: var(--c-surface-2); }
+.barra-bt[aria-pressed="true"] { background: var(--c-primary-soft); box-shadow: inset 0 0 0 2px var(--c-primary); }
 .cmp-linha { display: flex; flex-direction: column; gap: 4px; }
 .cmp-linha .b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .cmp-linha .b span { display: block; height: 12px; border-radius: 4px; min-width: 4px; }
