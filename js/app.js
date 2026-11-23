@@ -90,7 +90,7 @@
     modo: 'explorar', escola: null, bairro: null, cmp: [null, null], vista: null, aba: 'mapa',
     off: new Set(), etapa: null, chip: 'todas', voce: null, base: 'sat',
     camadas: { esc: true, bai: true, rot: false, loc: false, zon: false },
-    medindo: false, tema: armazem.get('semed-tema') || 'claro', recolhido: armazem.get('semed-cartoes') === 'recolhido'
+    medindo: false, tema: armazem.get('semed-tema') || 'claro', recolhido: armazem.get('semed-cartoes') === 'recolhido', painelRecolhido: armazem.get('semed-painel') === 'recolhido'
   };
   document.documentElement.dataset.tema = S.tema;
 
@@ -573,6 +573,29 @@
         <p class="sub" style="margin:0">DGTI - Geotecnologia · SEMED Manaus</p></div>`;
   }
 
+  function rotuloPainel() {
+    if (S.vista === 'camadas') return 'Camadas e legenda';
+    if (S.vista === 'sobre') return 'Sobre o aplicativo';
+    if (S.vista === 'lista') return 'Lista de unidades';
+    if (S.modo === 'comparar') return S.cmp[0] && S.cmp[1] ? `Comparar · ${BAI.get(S.cmp[0]).nome} × ${BAI.get(S.cmp[1]).nome}` : 'Comparar bairros';
+    if (S.modo === 'acesso') return S.escola ? `Acesso a pé · ${S.escola.p.NOME}` : 'Acesso a pé';
+    if (S.escola) return `Ficha · ${S.escola.p.NOME}`;
+    if (S.bairro) return `Raio-X · ${BAI.get(S.bairro).nome}`;
+    return 'Explorar · Raio-X de Manaus';
+  }
+  function aplicarPainelRecolhido() {
+    const p = $('#painel'); const rec = S.painelRecolhido && !isMobile();
+    p.classList.toggle('recolhido', rec);
+    const bt = $('#bt-painel'); bt.setAttribute('aria-expanded', String(!rec));
+    bt.querySelector('span').textContent = rec ? 'Mostrar' : 'Recolher';
+    bt.setAttribute('aria-label', rec ? 'Mostrar o painel' : 'Recolher o painel');
+    $('#painel-rotulo').textContent = rotuloPainel();
+  }
+  function alternarPainel(forcarAberto) {
+    S.painelRecolhido = forcarAberto ? false : !S.painelRecolhido;
+    armazem.set('semed-painel', S.painelRecolhido ? 'recolhido' : 'aberto');
+    aplicarPainelRecolhido(); ajustarLayout();
+  }
   function renderPainel() {
     if (!E.length) return;
     let h;
@@ -585,6 +608,7 @@
     else if (S.bairro) h = vRaioXBairro(S.bairro);
     else h = vRaioXManaus();
     $('#painel-corpo').innerHTML = h;
+    aplicarPainelRecolhido();
     $('#painel-corpo').scrollTop = 0;
     medirSheet();
   }
@@ -876,7 +900,8 @@
     const el = ev.target.closest('select[data-acao="cmp"]'); if (!el) return;
     S.cmp[Number(el.dataset.i)] = el.value; restyleBairros(); atualizarURL(); renderPainel();
   });
-  document.querySelectorAll('#modos button').forEach((b) => b.addEventListener('click', () => setModo(b.dataset.modo)));
+  document.querySelectorAll('#modos button').forEach((b) => b.addEventListener('click', () => { if (S.painelRecolhido) alternarPainel(true); setModo(b.dataset.modo); }));
+  $('#bt-painel').addEventListener('click', () => alternarPainel());
   document.querySelectorAll('#abas button').forEach((b) => b.addEventListener('click', () => irAba(b.dataset.aba)));
   $('#bt-zoom-mais').addEventListener('click', () => map.zoomIn());
   $('#bt-zoom-menos').addEventListener('click', () => map.zoomOut());
@@ -887,8 +912,8 @@
   $('#bt-cartoes').addEventListener('click', alternarCartoes);
   $('#bt-limpar-tudo').addEventListener('click', limparTudo);
   aplicarRecolhido();
-  $('#bt-camadas').addEventListener('click', () => { S.vista = S.vista === 'camadas' ? null : 'camadas'; renderAbas(); renderPainel(); });
-  $('#bt-sobre').addEventListener('click', () => { S.vista = S.vista === 'sobre' ? null : 'sobre'; renderPainel(); });
+  $('#bt-camadas').addEventListener('click', () => { S.vista = S.vista === 'camadas' && !S.painelRecolhido ? null : 'camadas'; if (S.painelRecolhido) alternarPainel(true); renderAbas(); renderPainel(); });
+  $('#bt-sobre').addEventListener('click', () => { S.vista = S.vista === 'sobre' && !S.painelRecolhido ? null : 'sobre'; if (S.painelRecolhido) alternarPainel(true); renderPainel(); });
   $('#alca').addEventListener('click', () => { const a = $('#painel').dataset.altura; altura(a === 'peek' ? 'meio' : 'peek'); });
   $('#bt-rel-imprimir').addEventListener('click', () => window.print());
   $('#bt-rel-fechar').addEventListener('click', fecharRelatorio);
