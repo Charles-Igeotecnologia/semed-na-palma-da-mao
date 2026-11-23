@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>SEMED na Palma da Mão — Unidades educacionais de Manaus</title>
+<meta name="description" content="Localize as unidades educacionais da SEMED Manaus, compare bairros e veja o acesso a pé.">
+<meta name="theme-color" content="#1E3A8A">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preload" href="data/escolas.js" as="script">
+<link rel="preload" href="data/bairros.js" as="script">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-local" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-camadas" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+  <symbol id="i-regua" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></symbol>
+  <symbol id="i-imprimir" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-tel" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-whats" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="i-rota" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></symbol>
+  <symbol id="i-compartilhar" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></symbol>
+  <symbol id="i-mapa" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-lista" viewBox="0 0 24 24"><path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/></symbol>
+  <symbol id="i-comparar" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17V9M13 17V5M18 17v-6"/></symbol>
+  <symbol id="i-pe" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 2v4M7 12l3-3 4 1 3 3M10 9l-2 7"/></symbol>
+  <symbol id="i-escola" viewBox="0 0 24 24"><path d="M14 22v-4a2 2 0 1 0-4 0v4"/><path d="m18 10 3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10"/><path d="M18 5v17M6 5v17"/><path d="m4 6 7.106-3.553a2 2 0 0 1 1.788 0L20 6"/><circle cx="12" cy="9" r="2"/></symbol>
+  <symbol id="i-bairro" viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-filtro" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></symbol>
+</svg>
+
+<header class="topo-mobile">
+  <img class="logo-claro" src="img/logo-pmm-escura.png" alt="Prefeitura de Manaus — Gente que trabalha" width="300" height="120">
+  <img class="logo-escuro" src="img/logo-pmm-branca.png" alt="Prefeitura de Manaus — Gente que trabalha" width="241" height="96">
+  <span class="div"></span>
+  <span class="nome">SEMED<span>na Palma da Mão</span></span>
+</header>
+
+<main id="map" aria-label="Mapa das unidades educacionais"></main>
+
+<div class="barra-topo" id="barra-topo">
+<div class="flutua cartao marca">
+  <img class="logo-claro" src="img/logo-pmm-escura.png" alt="Prefeitura de Manaus — Gente que trabalha" width="300" height="120">
+  <img class="logo-escuro" src="img/logo-pmm-branca.png" alt="Prefeitura de Manaus — Gente que trabalha" width="241" height="96">
+  <span class="div"></span>
+  <span class="nome"><strong>SEMED na Palma da Mão</strong><span>DGTI - Geotecnologia</span></span>
+  <button type="button" class="info" id="bt-sobre" aria-label="Sobre o aplicativo e glossário"><svg class="i"><use href="#i-info"/></svg></button>
+</div>
+
+<div class="flutua comando" id="comando">
+  <div class="cartao campo">
+    <svg class="i"><use href="#i-busca"/></svg>
+    <label for="busca" class="sr">Buscar escola, bairro ou ação</label>
+    <input id="busca" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugestoes" aria-autocomplete="list" placeholder="Busque ou pergunte: “creches perto de mim”, “EJA no Japiim”">
+    <button type="button" class="limpar" id="bt-limpar-busca" aria-label="Limpar busca" hidden><svg class="i"><use href="#i-x"/></svg></button>
+    <kbd>Ctrl K</kbd>
+  </div>
+  <div class="sugestoes" id="sugestoes" role="listbox" aria-label="Sugestões" hidden></div>
+</div>
+
+
+<div class="flutua cartao modos" role="radiogroup" aria-label="Modo de análise" id="modos">
+  <button type="button" role="radio" data-modo="explorar" aria-checked="true">Explorar</button>
+  <button type="button" role="radio" data-modo="comparar" aria-checked="false">Comparar</button>
+  <button type="button" role="radio" data-modo="acesso" aria-checked="false">Acesso a pé</button>
+</div>
+</div>
+
+<div class="chips-rapidos" id="chips-rapidos" aria-label="Atalhos"></div>
+
+<div class="flutua controles">
+  <div class="ctl-grupo">
+    <button type="button" class="ctl" id="bt-zoom-mais" aria-label="Aproximar"><svg class="i"><use href="#i-mais"/></svg></button>
+    <button type="button" class="ctl" id="bt-zoom-menos" aria-label="Afastar"><svg class="i"><use href="#i-menos"/></svg></button>
+  </div>
+  <button type="button" class="ctl" id="bt-local" aria-label="Unidades perto de mim"><svg class="i"><use href="#i-local"/></svg></button>
+  <button type="button" class="ctl" id="bt-camadas" aria-label="Camadas e mapa base" aria-pressed="false"><svg class="i"><use href="#i-camadas"/></svg></button>
+  <button type="button" class="ctl" id="bt-medir" aria-label="Medir distância (duplo clique para concluir)" aria-pressed="false"><svg class="i"><use href="#i-regua"/></svg></button>
+  <button type="button" class="ctl" id="bt-imprimir" aria-label="Imprimir ou salvar PDF"><svg class="i"><use href="#i-imprimir"/></svg></button>
+</div>
+
+<aside class="flutua painel" id="painel" data-altura="peek" aria-label="Painel de informações">
+  <button type="button" class="alca" id="alca" aria-label="Expandir ou recolher o painel"></button>
+  <div class="corpo" id="painel-corpo"></div>
+</aside>
+
+<div class="flutua legenda-filtro" id="legenda-filtro" aria-label="Legenda e filtro por tipo de unidade"></div>
+<div class="flutua cartoes" id="cartoes" aria-label="Unidades da área"></div>
+<button type="button" class="flutua toggle-cartoes" id="bt-cartoes" aria-controls="cartoes" aria-expanded="true"><svg class="i sm"><use href="#i-seta"/></svg><span>Recolher unidades</span></button>
+
+<button type="button" class="fab-perto" id="fab-perto"><svg class="i"><use href="#i-local"/></svg>Perto de mim</button>
+
+<nav class="abas" aria-label="Navegação principal" id="abas">
+  <button type="button" data-aba="mapa" aria-current="page"><svg class="i"><use href="#i-mapa"/></svg>Mapa</button>
+  <button type="button" data-aba="lista"><svg class="i"><use href="#i-lista"/></svg>Escolas</button>
+  <button type="button" data-aba="camadas"><svg class="i"><use href="#i-camadas"/></svg>Camadas</button>
+  <button type="button" data-aba="sobre"><svg class="i"><use href="#i-info"/></svg>Sobre</button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<div class="rel-modal" id="rel-modal" hidden>
+  <div class="rel-barra">
+    <div><b>Prévia do relatório</b><small>Os links e o QR code continuam funcionando no PDF salvo.</small></div>
+    <div class="bts">
+      <button type="button" class="btn pri" id="bt-rel-imprimir"><svg class="i"><use href="#i-imprimir"/></svg>Imprimir ou salvar PDF</button>
+      <button type="button" class="btn" id="bt-rel-fechar">Fechar</button>
+    </div>
+  </div>
+  <div class="folha" id="folha"></div>
+</div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/markercluster/leaflet.markercluster.js"></script>
+<script src="vendor/qrcode.min.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
