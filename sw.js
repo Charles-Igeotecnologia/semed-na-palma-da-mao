@@ -1,8 +1,8 @@
 // SEMED na Palma da Mão — service worker
 // Atualize VERSAO (e o ?v= de css/js aqui e no index.html) a cada nova publicação.
-const VERSAO = 'semed-v2-2026-12-17b';
+const VERSAO = 'semed-v2-2026-12-17c';
 const SHELL = [
-  './', 'index.html', 'css/app.css?v=2026-12-17b', 'js/app.js?v=2026-12-17b', 'manifest.json',
+  './', 'index.html', 'css/app.css?v=2026-12-17c', 'js/app.js?v=2026-12-17c', 'manifest.json',
   'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js',
   'vendor/markercluster/MarkerCluster.css', 'vendor/markercluster/leaflet.markercluster.js', 'vendor/qrcode.min.js',
   'data/escolas.js', 'data/bairros.js', 'data/localidades.js', 'data/versao.json',
