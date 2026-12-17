@@ -1,8 +1,8 @@
 // SEMED na Palma da Mão — service worker
-// Atualize VERSAO a cada nova publicação de dados ou código.
-const VERSAO = 'semed-v2-2026-12-17a';
+// Atualize VERSAO (e o ?v= de css/js aqui e no index.html) a cada nova publicação.
+const VERSAO = 'semed-v2-2026-12-17b';
 const SHELL = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'manifest.json',
+  './', 'index.html', 'css/app.css?v=2026-12-17b', 'js/app.js?v=2026-12-17b', 'manifest.json',
   'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js',
   'vendor/markercluster/MarkerCluster.css', 'vendor/markercluster/leaflet.markercluster.js', 'vendor/qrcode.min.js',
   'data/escolas.js', 'data/bairros.js', 'data/localidades.js', 'data/versao.json',
@@ -12,7 +12,8 @@ const TILES = 'semed-tiles';
 const MAX_TILES = 1500;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' ignora o cache HTTP do navegador e garante os arquivos novos
+  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSAO && k !== TILES).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
