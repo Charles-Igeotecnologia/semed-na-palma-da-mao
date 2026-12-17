@@ -351,6 +351,7 @@
     if (bn && BAI.has(norm(bn))) selecionarBairro(norm(bn));
     if (id) { const e = E.find((x) => String(x.id) === String(id)); if (e) selecionarEscola(e); }
     if (modo === 'comparar' || modo === 'acesso') setModo(modo);
+    if (q.has('relatorios') || modo === 'relatorios') abrirRelatorios();
   }
 
   /* ================= RENDER: legenda, chips, abas, modos ================= */
@@ -584,7 +585,7 @@
       <div class="cab"><div><h2>Sobre</h2><span class="sub">SEMED na Palma da Mão</span></div>
         ${!isMobile() ? `<button type="button" class="fechar" data-acao="fechar-vista" aria-label="Fechar">${ic('x')}</button>` : ''}</div>
       <div class="rel-sec" style="gap:8px"><h3>Como usar</h3>
-        <p class="sub" style="margin:0;line-height:1.5">Busque pelo nome da unidade, do bairro ou digite pedidos como “creches perto de mim”. No computador, use os modos <b>Explorar</b>, <b>Comparar</b> e <b>Acesso a pé</b>. O relatório em PDF traz links e QR code que abrem a unidade no mapa.</p></div>
+        <p class="sub" style="margin:0;line-height:1.5">Busque pelo nome da unidade, do bairro ou digite pedidos como “creches perto de mim”. No computador, use os modos <b>Explorar</b>, <b>Comparar</b> e <b>Acesso a pé</b>. O relatório em PDF traz links e QR code que abrem a unidade no mapa. Em <b>Relatórios</b>, filtre as unidades e baixe a tabela em Excel ou CSV, com latitude, longitude e coordenadas UTM.</p></div>
       <div class="rel-sec" style="gap:8px"><h3>Glossário</h3><dl class="gloss">${GLOSSARIO.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl></div>
       <div class="rel-sec" style="gap:6px"><h3>Sobre os dados</h3>
         <p class="sub" style="margin:0;line-height:1.5">${E.length} unidades educacionais, ${BAI.size} bairros e ${LOCS.length} localidades. Fonte: SEMED_NA_PALMA_DA_MAO.gdb, atualizado em ${DATA_DADOS}. Unidades fora do perímetro dos bairros aparecem como Zona Rural. A DDZ de cada unidade vem da tabela oficial de vínculo (Escolas ativas com endereço e DDZ).</p>
@@ -640,6 +641,7 @@
     });
   }
   function irAba(aba) {
+    if (aba === 'relatorios') { abrirRelatorios(); return; }
     S.aba = aba;
     if (aba === 'mapa') { S.vista = null; altura((S.escola || S.bairro || S.modo !== 'explorar') ? 'meio' : 'peek'); }
     if (aba === 'lista') { S.vista = 'lista'; altura('cheio'); }
@@ -658,11 +660,12 @@
     { re: /ANOS FINAIS|6\S? AO 9/, id: 'af', label: 'Só com Anos Finais', run: () => { S.etapa = 'Anos Finais'; } },
     { re: /ANOS INICIAIS|1\S? AO 5/, id: 'ai', label: 'Só com Anos Iniciais', run: () => { S.etapa = 'Anos Iniciais'; } },
     { re: /\bCOMPAR/, id: 'comparar', label: 'Comparar bairros', run: () => setModo('comparar') },
+    { re: /RELATORIO|PLANILHA|EXCEL|\bXLSX?\b|\bCSV\b|EXPORTA|TABELA|COORDENADA/, id: 'relatorios', label: 'Relatórios: exportar tabela em Excel ou CSV', run: () => abrirRelatorios() },
     { re: /\bACESSO\b|\bA PE\b|CAMINHAD/, id: 'acesso', label: 'Acesso a pé', run: () => setModo('acesso') },
     { re: /\bLIMPA|\bTODAS\b|SEM FILTRO|REMOVER FILTRO/, id: 'limpar', label: 'Limpar filtros e seleção', run: () => limparTudo() },
     { re: /\bIMPRIM|\bPDF\b/, id: 'pdf', label: 'Imprimir ou salvar PDF', run: () => abrirRelatorio() }
   ];
-  const PADRAO = ['perto', 'comparar', 'eja', 'acesso', 'limpar'];
+  const PADRAO = ['perto', 'comparar', 'eja', 'acesso', 'relatorios', 'limpar'];
   const PARADAS = new Set(['NO', 'NA', 'NOS', 'NAS', 'EM', 'DE', 'DA', 'DO', 'DAS', 'DOS', 'MIM', 'PERTO', 'PROXIMO', 'PROXIMA', 'PROXIMAS', 'PROXIMOS', 'ESCOLAS', 'UNIDADES', 'BAIRRO', 'COM', 'SO', 'SOMENTE', 'A', 'O', 'AS', 'OS', 'QUE', 'TEM', 'CRECHES', 'CRECHE', 'CMEI', 'EJA', 'COMPARAR', 'ACESSO', 'PE', 'IMPRIMIR', 'PDF', 'LIMPAR', 'TODAS', 'FILTRO', 'FILTROS']);
   let sugAtual = [], sugIdx = -1;
 
@@ -682,7 +685,7 @@
       } });
     }
     (intents.length ? intents : (q ? [] : INTENCOES.filter((i) => PADRAO.includes(i.id)))).forEach((i) =>
-      res.push({ sec: 'Ações rápidas', ic: i.id === 'perto' ? 'local' : i.id === 'comparar' ? 'comparar' : i.id === 'acesso' ? 'pe' : i.id === 'pdf' ? 'imprimir' : i.id === 'limpar' ? 'borracha' : 'filtro', t: i.label, s: '', run: () => { if (['eja', 'creche', 'cmei', 'ei', 'af', 'ai'].includes(i.id)) { S.off = new Set(); S.etapa = null; i.run(); aplicarFiltros(); } else i.run(); } }));
+      res.push({ sec: 'Ações rápidas', ic: i.id === 'perto' ? 'local' : i.id === 'comparar' ? 'comparar' : i.id === 'acesso' ? 'pe' : i.id === 'pdf' ? 'imprimir' : i.id === 'limpar' ? 'borracha' : i.id === 'relatorios' ? 'tabela' : 'filtro', t: i.label, s: '', run: () => { if (['eja', 'creche', 'cmei', 'ei', 'af', 'ai'].includes(i.id)) { S.off = new Set(); S.etapa = null; i.run(); aplicarFiltros(); } else i.run(); } }));
     if (tokens.length) {
       let es = E.filter((e) => tokens.every((t) => e.hay.includes(t)));
       if (S.voce) es.sort((a, b) => distM(S.voce, a) - distM(S.voce, b));
@@ -844,6 +847,416 @@
   }
   function fecharRelatorio() { $('#rel-modal').hidden = true; if (relMapa) { relMapa.remove(); relMapa = null; } }
 
+  /* ================= RELATÓRIOS (tabelas XLSX / CSV) ================= */
+  // Projeção Transversa de Mercator sobre o GRS80 (SIRGAS 2000), série de Snyder: erro < 1 mm em Manaus.
+  function tmProj(lat, lon, lon0, k0, fe, fn) {
+    const a = 6378137, f = 1 / 298.257222101, e2 = f * (2 - f), ep2 = e2 / (1 - e2), r = Math.PI / 180;
+    const phi = lat * r, s = Math.sin(phi), c = Math.cos(phi), t = Math.tan(phi);
+    const N = a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep2 * c * c, A = c * (lon - lon0) * r;
+    const e4 = e2 * e2, e6 = e4 * e2;
+    const M = a * ((1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256) * phi - (3 * e2 / 8 + 3 * e4 / 32 + 45 * e6 / 1024) * Math.sin(2 * phi)
+      + (15 * e4 / 256 + 45 * e6 / 1024) * Math.sin(4 * phi) - (35 * e6 / 3072) * Math.sin(6 * phi));
+    const x = k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120);
+    const y = k0 * (M + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720));
+    return [fe + x, fn + y];
+  }
+  const utm20s = (e) => tmProj(e.lat, e.lng, -63, 0.9996, 500000, 10000000);
+  const semef = (e) => tmProj(e.lat, e.lng, -60, 0.999995, 400000, 5000000);
+  const arred = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+
+  // Colunas disponíveis. fmt: 'int' | 'grau' | 'metro' | 'link' | texto
+  const RCOLS = [
+    { k: 'SIGEAM', l: 'Código SIGEAM', g: 'Identificação', v: (e) => Number(e.p.SIGEAM) || e.p.SIGEAM, fmt: 'int', w: 12, on: true },
+    { k: 'NOME', l: 'Unidade', g: 'Identificação', v: (e) => e.p.NOME, w: 44, on: true },
+    { k: 'TIPO', l: 'Tipo', g: 'Identificação', v: (e) => e.p.TIPO, w: 26, on: true },
+    { k: 'ETAPAS', l: 'Etapas de ensino', g: 'Identificação', v: (e) => curta(e.p.ETAPAS), w: 40, on: true },
+    { k: 'DDZ', l: 'DDZ', g: 'Território', v: (e) => e.p.DDZ, w: 16, on: true },
+    { k: 'ZONA', l: 'Zona', g: 'Território', v: (e) => e.p.ZONA, w: 18, on: true },
+    { k: 'BAIRRO', l: 'Bairro', g: 'Território', v: (e) => e.p.BAIRRO, w: 26, on: true },
+    { k: 'LOCALIDADE', l: 'Localidade', g: 'Território', v: (e) => e.p.LOCALIDADE, w: 34, on: false },
+    { k: 'ENDERECO', l: 'Endereço', g: 'Contato', v: (e) => e.p.ENDERECO, w: 40, on: true },
+    { k: 'TELEFONE', l: 'Telefone', g: 'Contato', v: (e) => e.p.TELEFONE, w: 16, on: true },
+    { k: 'CELULAR', l: 'Celular da escola', g: 'Contato', v: (e) => e.p.CELULAR_ESCOLA, w: 18, on: true },
+    { k: 'LATITUDE', l: 'Latitude (SIRGAS 2000)', g: 'Coordenadas', v: (e) => arred(e.lat, 6), fmt: 'grau', w: 14, on: true },
+    { k: 'LONGITUDE', l: 'Longitude (SIRGAS 2000)', g: 'Coordenadas', v: (e) => arred(e.lng, 6), fmt: 'grau', w: 14, on: true },
+    { k: 'UTM20S_E', l: 'E UTM 20S (m)', g: 'Coordenadas', v: (e) => arred(utm20s(e)[0], 3), fmt: 'metro', w: 14, on: true },
+    { k: 'UTM20S_N', l: 'N UTM 20S (m)', g: 'Coordenadas', v: (e) => arred(utm20s(e)[1], 3), fmt: 'metro', w: 15, on: true },
+    { k: 'SEMEF_E', l: 'E semef_SIR2000 (m)', g: 'Coordenadas', v: (e) => arred(semef(e)[0], 3), fmt: 'metro', w: 16, on: false },
+    { k: 'SEMEF_N', l: 'N semef_SIR2000 (m)', g: 'Coordenadas', v: (e) => arred(semef(e)[1], 3), fmt: 'metro', w: 16, on: false },
+    { k: 'LINK_APP', l: 'Abrir no aplicativo', g: 'Links', v: (e) => linkEscola(e), fmt: 'link', w: 22, on: false },
+    { k: 'LINK_MAPS', l: 'Abrir no Google Maps', g: 'Links', v: (e) => linkMaps(e.lat, e.lng), fmt: 'link', w: 22, on: false }
+  ];
+  const ORDENS = [
+    { k: 'DDZ', l: 'DDZ, bairro e nome', f: (e) => [e.p.DDZ, e.p.BAIRRO, e.p.NOME] },
+    { k: 'BAIRRO', l: 'Bairro e nome', f: (e) => [e.p.BAIRRO, e.p.NOME] },
+    { k: 'ZONA', l: 'Zona, bairro e nome', f: (e) => [e.p.ZONA, e.p.BAIRRO, e.p.NOME] },
+    { k: 'TIPO', l: 'Tipo e nome', f: (e) => [e.p.TIPO, e.p.NOME] },
+    { k: 'NOME', l: 'Nome da unidade', f: (e) => [e.p.NOME] },
+    { k: 'SIGEAM', l: 'Código SIGEAM', f: (e) => [String(e.p.SIGEAM).padStart(8, '0')] }
+  ];
+  const FORMATOS = {
+    xlsx: { l: 'Excel (.xlsx)', s: 'Abas: Unidades, Resumo e Sobre' },
+    csvbr: { l: 'CSV para Excel', s: 'Separador ; e vírgula decimal' },
+    csvsig: { l: 'CSV para SIG', s: 'Separador , e ponto decimal (QGIS, ArcGIS)' }
+  };
+  const R = {
+    tipos: new Set(), ddz: new Set(), zonas: new Set(), etapas: new Set(), bairros: new Set(),
+    texto: '', bbusca: '', area: false, pend: '', ordem: 'DDZ', fmt: armazem.get('semed-rpt-fmt') || 'xlsx',
+    cols: new Set(RCOLS.filter((c) => c.on).map((c) => c.k)), aberto: false, areaBB: null, filtrosAbertos: false
+  };
+  const contato = (e) => !!(e.p.TELEFONE || e.p.CELULAR_ESCOLA);
+  // facetas: cada uma filtra por um campo; a contagem de uma faceta ignora o próprio filtro
+  const FACETAS = {
+    tipos: (e) => !R.tipos.size || R.tipos.has(e.tipo),
+    ddz: (e) => !R.ddz.size || R.ddz.has(e.p.DDZ),
+    zonas: (e) => !R.zonas.size || R.zonas.has(e.p.ZONA),
+    etapas: (e) => !R.etapas.size || [...R.etapas].some((k) => temEtapa(e.p, k)),
+    bairros: (e) => !R.bairros.size || R.bairros.has(e.p.BAIRRO),
+    outros: (e) => {
+      if (R.texto && !e.hay.includes(norm(R.texto))) return false;
+      if (R.area && R.areaBB && !R.areaBB.contains([e.lat, e.lng])) return false;
+      if (R.pend === 'sem-tel' && e.p.TELEFONE) return false;
+      if (R.pend === 'sem-contato' && contato(e)) return false;
+      if (R.pend === 'com-contato' && !contato(e)) return false;
+      return true;
+    }
+  };
+  const passaR = (e, exceto) => Object.keys(FACETAS).every((k) => k === exceto || FACETAS[k](e));
+  function linhasR(todas) {
+    const o = ORDENS.find((x) => x.k === R.ordem) || ORDENS[0];
+    const l = todas ? E.slice() : E.filter((e) => passaR(e));
+    const col = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+    return l.sort((a, b) => { const A = o.f(a), B = o.f(b); for (let i = 0; i < A.length; i++) { const r = col.compare(String(A[i] || ''), String(B[i] || '')); if (r) return r; } return 0; });
+  }
+  const nFiltrosR = () => R.tipos.size + R.ddz.size + R.zonas.size + R.etapas.size + R.bairros.size + (R.texto ? 1 : 0) + (R.area ? 1 : 0) + (R.pend ? 1 : 0);
+  function descricaoFiltros() {
+    const p = [];
+    const lst = (set, f) => [...set].map(f || ((x) => x)).join(', ');
+    if (R.tipos.size) p.push('Tipo: ' + lst(R.tipos));
+    if (R.ddz.size) p.push('DDZ: ' + lst(R.ddz, nomeDDZ));
+    if (R.zonas.size) p.push('Zona: ' + lst(R.zonas, titulo));
+    if (R.etapas.size) p.push('Etapa: ' + lst(R.etapas));
+    if (R.bairros.size) p.push('Bairro: ' + lst(R.bairros));
+    if (R.texto) p.push(`Texto: "${R.texto}"`);
+    if (R.area) p.push('Só a área visível no mapa');
+    if (R.pend === 'sem-tel') p.push('Sem telefone fixo');
+    if (R.pend === 'sem-contato') p.push('Sem telefone e sem celular');
+    if (R.pend === 'com-contato') p.push('Com algum contato');
+    return p;
+  }
+  function trazerFiltrosMapa() {
+    R.tipos = new Set(S.off.size ? TIPOS.map((t) => t.k).filter((k) => !S.off.has(k)) : []);
+    R.etapas = new Set(S.etapa ? [S.etapa] : []);
+    R.ddz = new Set(S.ddz ? [S.ddz] : []);
+    R.bairros = new Set(S.bairro && porBairro.get(S.bairro) && porBairro.get(S.bairro)[0] ? [porBairro.get(S.bairro)[0].p.BAIRRO] : []);
+  }
+  function limparFiltrosR() {
+    R.tipos.clear(); R.ddz.clear(); R.zonas.clear(); R.etapas.clear(); R.bairros.clear();
+    R.texto = ''; R.bbusca = ''; R.area = false; R.pend = '';
+  }
+
+  function abrirRelatorios() {
+    R.aberto = true; R.areaBB = map.getBounds();
+    fecharSugestoes();
+    $('#rpt').hidden = false; document.body.classList.add('rpt-aberto');
+    renderRelatorios(true);
+    const b = $('#rpt .rpt-fechar'); if (b) b.focus();
+  }
+  function fecharRelatorios() { R.aberto = false; $('#rpt').hidden = true; document.body.classList.remove('rpt-aberto'); }
+
+  function facetaHTML(nome, titulo2, opcoes, rotulo) {
+    const sel = R[nome];
+    const base = E.filter((e) => passaR(e, nome));
+    const cont = (v) => base.filter((e) => (nome === 'etapas' ? temEtapa(e.p, v) : (nome === 'tipos' ? e.tipo : nome === 'ddz' ? e.p.DDZ : nome === 'zonas' ? e.p.ZONA : e.p.BAIRRO) === v)).length;
+    const itens = opcoes.map((v) => ({ v, n: cont(v) }));
+    return `<fieldset class="rpt-faceta"><legend>${esc(titulo2)}${sel.size ? ` <button type="button" class="rpt-lnk" data-r="limpar-faceta" data-f="${nome}">limpar</button>` : ''}</legend>
+      ${itens.map((it) => `<label class="rpt-op${it.n ? '' : ' zero'}"><input type="checkbox" data-r="faceta" data-f="${nome}" value="${esc(it.v)}"${sel.has(it.v) ? ' checked' : ''}>
+        <span>${rotulo ? rotulo(it.v) : esc(it.v)}</span><b>${it.n}</b></label>`).join('')}</fieldset>`;
+  }
+  function renderRelatorios(tudo) {
+    if (!R.aberto) return;
+    const linhas = linhasR(false);
+    const cols = RCOLS.filter((c) => R.cols.has(c.k));
+    const uniq = (f) => [...new Set(E.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const nf = nFiltrosR();
+    if (tudo) {
+      $('#rpt').innerHTML = `
+      <div class="rpt-caixa" role="dialog" aria-modal="true" aria-labelledby="rpt-tit">
+        <header class="rpt-topo">
+          <div><h2 id="rpt-tit">${ic('tabela')}Relatórios</h2><span class="sub">Monte a tabela das unidades e baixe em Excel ou CSV, com coordenadas.</span></div>
+          <button type="button" class="fechar rpt-fechar" data-r="fechar" aria-label="Fechar relatórios">${ic('x')}</button>
+        </header>
+        <div class="rpt-corpo">
+          <aside class="rpt-filtros" id="rpt-filtros"></aside>
+          <section class="rpt-principal">
+            <div class="rpt-resumo" id="rpt-resumo"></div>
+            <details class="rpt-bloco" id="rpt-bloco-cols"><summary id="rpt-cols-sum">Colunas da tabela</summary><div id="rpt-cols"></div></details>
+            <div class="rpt-previa" id="rpt-previa"></div>
+          </section>
+        </div>
+        <footer class="rpt-rodape" id="rpt-rodape"></footer>
+      </div>`;
+    }
+    // filtros
+    const fl = $('#rpt-filtros');
+    const bairrosTodos = uniq((e) => e.p.BAIRRO);
+    const bb = norm(R.bbusca);
+    const bairrosVis = bairrosTodos.filter((b) => R.bairros.has(b) || !bb || norm(b).includes(bb));
+    const scroll = fl.scrollTop;
+    const foco = document.activeElement && document.activeElement.id;
+    fl.innerHTML = `
+      <div class="rpt-fil-topo"><b>Filtros${nf ? ` (${nf})` : ''}</b>
+        ${nf ? `<button type="button" class="rpt-lnk" data-r="limpar">${ic('borracha', 'sm')}Limpar</button>` : ''}
+        <button type="button" class="rpt-lnk rpt-so-mob" data-r="mostrar-filtros" aria-expanded="${R.filtrosAbertos}">${R.filtrosAbertos ? 'Esconder' : 'Mostrar'} filtros</button></div>
+      ${(nFiltros() || S.bairro) ? `<button type="button" class="btn bloco rpt-mapa" data-r="do-mapa">${ic('filtro')}Usar os filtros do mapa</button>` : ''}
+      <label class="rpt-texto"><span class="sr">Buscar por nome, endereço ou código</span>
+        ${ic('busca')}<input id="rpt-texto" type="search" placeholder="Nome, endereço ou código" value="${esc(R.texto)}" autocomplete="off"></label>
+      ${facetaHTML('tipos', 'Tipo de unidade', TIPOS.map((t) => t.k).filter((k) => E.some((e) => e.tipo === k)))}
+      ${facetaHTML('ddz', 'DDZ', uniq((e) => e.p.DDZ), (v) => `<i class="pt" style="background:${DDZS[v] || '#94a3b8'}"></i>${esc(nomeDDZ(v))}`)}
+      ${facetaHTML('etapas', 'Etapa de ensino', ETAPAS.map((x) => x.k))}
+      ${facetaHTML('zonas', 'Zona', uniq((e) => e.p.ZONA), (v) => esc(titulo(v)))}
+      <fieldset class="rpt-faceta"><legend>Bairro${R.bairros.size ? ` <button type="button" class="rpt-lnk" data-r="limpar-faceta" data-f="bairros">limpar (${R.bairros.size})</button>` : ''}</legend>
+        <label class="rpt-texto mini"><span class="sr">Procurar bairro</span>${ic('busca')}<input id="rpt-bbusca" type="search" placeholder="Procurar bairro" value="${esc(R.bbusca)}" autocomplete="off"></label>
+        <div class="rpt-rolagem">${(() => { const base = E.filter((e) => passaR(e, 'bairros')); return bairrosVis.map((b) => { const n = base.filter((e) => e.p.BAIRRO === b).length; return `<label class="rpt-op${n ? '' : ' zero'}"><input type="checkbox" data-r="faceta" data-f="bairros" value="${esc(b)}"${R.bairros.has(b) ? ' checked' : ''}><span>${esc(b)}</span><b>${n}</b></label>`; }).join('') || '<span class="sub">Nenhum bairro com esse nome.</span>'; })()}</div>
+      </fieldset>
+      <fieldset class="rpt-faceta"><legend>Contato</legend>
+        ${[['', 'Todas'], ['com-contato', 'Com telefone ou celular'], ['sem-tel', 'Sem telefone fixo'], ['sem-contato', 'Sem nenhum contato']].map(([v, l]) => `<label class="rpt-op"><input type="radio" name="rpt-pend" data-r="pend" value="${v}"${R.pend === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}
+      </fieldset>
+      <label class="rpt-op rpt-area"><input type="checkbox" data-r="area"${R.area ? ' checked' : ''}><span>Só as unidades da área visível no mapa</span></label>`;
+    fl.classList.toggle('fechado', !R.filtrosAbertos);
+    fl.scrollTop = scroll;
+    if (foco === 'rpt-texto' || foco === 'rpt-bbusca') { const el = document.getElementById(foco); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+
+    // resumo
+    const desc = descricaoFiltros();
+    $('#rpt-resumo').innerHTML = `
+      <div class="rpt-num"><b>${linhas.length}</b><span>de ${E.length} unidades</span></div>
+      <div class="rpt-chips">${desc.length ? desc.map((d) => `<span class="rpt-chip">${esc(d)}</span>`).join('') : '<span class="sub">Sem filtros: todas as unidades entram na tabela.</span>'}</div>
+      <label class="rpt-ordem"><span>Ordenar por</span><select data-r="ordem">${ORDENS.map((o) => `<option value="${o.k}"${R.ordem === o.k ? ' selected' : ''}>${o.l}</option>`).join('')}</select></label>`;
+
+    // colunas
+    $('#rpt-cols-sum').innerHTML = `Colunas da tabela <span class="sub">· ${cols.length} de ${RCOLS.length} escolhidas${R.cols.has('LATITUDE') || R.cols.has('UTM20S_E') || R.cols.has('SEMEF_E') ? ', com coordenadas' : ', sem coordenadas'}</span>`;
+    const grupos = [...new Set(RCOLS.map((c) => c.g))];
+    $('#rpt-cols').innerHTML = `<div class="rpt-cols">${grupos.map((g) => `<div class="rpt-col-g"><span class="rotulo-sec">${esc(g)}</span>
+      ${RCOLS.filter((c) => c.g === g).map((c) => `<label class="rpt-op"><input type="checkbox" data-r="col" value="${c.k}"${R.cols.has(c.k) ? ' checked' : ''}><span>${esc(c.l)}</span></label>`).join('')}</div>`).join('')}</div>
+      <div class="rpt-atalhos"><span class="sub">Atalhos:</span>
+        <button type="button" class="rpt-lnk" data-r="cols" data-p="padrao">Padrão</button>
+        <button type="button" class="rpt-lnk" data-r="cols" data-p="todas">Todas</button>
+        <button type="button" class="rpt-lnk" data-r="cols" data-p="contato">Lista de contatos</button>
+        <button type="button" class="rpt-lnk" data-r="cols" data-p="coord">Coordenadas para SIG</button></div>`;
+
+    // prévia
+    const MAX = 80;
+    const cel = (c, e) => { const v = c.v(e); if (v == null || v === '') return '<td class="vazio">—</td>'; if (c.fmt === 'link') return `<td><a href="${esc(v)}" target="_blank" rel="noopener">abrir</a></td>`; if (c.fmt === 'grau') return `<td class="rn">${String(v.toFixed(6)).replace('.', ',')}</td>`; if (c.fmt === 'metro') return `<td class="rn">${v.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</td>`; return `<td${c.fmt === 'int' ? ' class="rn"' : ''}>${esc(v)}</td>`; };
+    $('#rpt-previa').innerHTML = !cols.length ? '<div class="vazio-box">Escolha ao menos uma coluna.</div>' : !linhas.length ? '<div class="vazio-box">Nenhuma unidade com esses filtros.</div>' : `
+      <div class="rpt-tab-wrap"><table class="rpt-tab"><thead><tr>${cols.map((c) => `<th scope="col">${esc(c.l)}</th>`).join('')}</tr></thead>
+      <tbody>${linhas.slice(0, MAX).map((e) => `<tr>${cols.map((c) => cel(c, e)).join('')}</tr>`).join('')}</tbody></table></div>
+      ${linhas.length > MAX ? `<p class="sub rpt-nota">Prévia com as primeiras ${MAX} linhas. O arquivo sai com as ${linhas.length}.</p>` : ''}`;
+
+    // rodapé
+    $('#rpt-rodape').innerHTML = `
+      <div class="rpt-fmt" role="radiogroup" aria-label="Formato do arquivo">${Object.keys(FORMATOS).map((k) => `<label class="rpt-fmt-op"><input type="radio" name="rpt-fmt" data-r="fmt" value="${k}"${R.fmt === k ? ' checked' : ''}><span><b>${FORMATOS[k].l}</b><small>${FORMATOS[k].s}</small></span></label>`).join('')}</div>
+      <div class="rpt-bts">
+        <button type="button" class="btn" data-r="tudo" title="Todas as ${E.length} unidades e todas as colunas, sem filtros">${ic('baixar')}Exportar tudo (${E.length})</button>
+        <button type="button" class="btn pri" data-r="exportar"${!linhas.length || !cols.length ? ' disabled' : ''}>${ic('baixar')}Exportar ${linhas.length} ${linhas.length === 1 ? 'unidade' : 'unidades'}</button>
+      </div>`;
+  }
+
+  // ---------- geração dos arquivos ----------
+  const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  function nomeArquivo(todas, ext) {
+    let s = 'semed_unidades';
+    if (!todas) {
+      const um = (set) => (set.size === 1 ? [...set][0] : '');
+      const p = [um(R.ddz), um(R.tipos), um(R.bairros), um(R.zonas), um(R.etapas)].filter(Boolean).map((x) => norm(x).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+      if (p.length) s += '_' + p.join('_');
+      else if (nFiltrosR()) s += '_filtrado';
+    } else s += '_completo';
+    return `${s}_${hojeISO()}.${ext}`;
+  }
+  function baixar(blob, nome) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nome; a.rel = 'noopener';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function exportar(todas) {
+    const linhas = linhasR(todas);
+    const cols = todas ? RCOLS.slice() : RCOLS.filter((c) => R.cols.has(c.k));
+    if (!linhas.length || !cols.length) return;
+    try {
+      if (R.fmt === 'xlsx') baixar(gerarXLSX(linhas, cols, todas), nomeArquivo(todas, 'xlsx'));
+      else baixar(gerarCSV(linhas, cols, R.fmt === 'csvsig'), nomeArquivo(todas, 'csv'));
+      toast(`${linhas.length} unidades exportadas em ${FORMATOS[R.fmt].l}.`);
+    } catch (err) { toast('Não foi possível gerar o arquivo: ' + err.message); }
+  }
+
+  function gerarCSV(linhas, cols, sig) {
+    const sep = sig ? ',' : ';';
+    const q = (v) => { const s = String(v == null ? '' : v); return (/["\n\r]/.test(s) || s.includes(sep)) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const val = (c, e) => { const v = c.v(e); if (v == null) return ''; if (typeof v === 'number' && !sig) return String(v).replace('.', ','); return v; };
+    const out = [cols.map((c) => q(sig ? c.k : c.l)).join(sep)];
+    linhas.forEach((e) => out.push(cols.map((c) => q(val(c, e))).join(sep)));
+    return new Blob(['\ufeff' + out.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+  }
+
+  // XLSX mínimo (Office Open XML) montado no navegador, sem bibliotecas externas.
+  const xmlEsc = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const colLetra = (i) => { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  function folhaXML(cab, dados, larguras, opc) {
+    // cab: [texto]; dados: [[{v, t:'s'|'n'|'link', st}]]; opc: {congelar, filtro}
+    const nC = cab.length, nL = dados.length + 1;
+    const cel = (ref, c) => {
+      if (c == null || c.v == null || c.v === '') return '';
+      if (c.t === 'n') return `<c r="${ref}"${c.st ? ` s="${c.st}"` : ''}><v>${c.v}</v></c>`;
+      if (c.t === 'link') return `<c r="${ref}" s="6" t="str"><f>HYPERLINK("${xmlEsc(String(c.v).replace(/"/g, '""'))}","Abrir")</f><v>Abrir</v></c>`;
+      return `<c r="${ref}" t="inlineStr"${c.st ? ` s="${c.st}"` : ''}><is><t xml:space="preserve">${xmlEsc(c.v)}</t></is></c>`;
+    };
+    let rows = `<row r="1">${cab.map((h, i) => cel(colLetra(i) + 1, { v: h, st: 1 })).join('')}</row>`;
+    dados.forEach((l, j) => { rows += `<row r="${j + 2}">${l.map((c, i) => cel(colLetra(i) + (j + 2), c)).join('')}</row>`; });
+    const dim = `A1:${colLetra(nC - 1)}${nL}`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<dimension ref="${dim}"/>
+<sheetViews><sheetView workbookViewId="0"${opc && opc.semGrade ? ' showGridLines="0"' : ''}>${opc && opc.congelar ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : ''}</sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/>
+<cols>${larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${rows}</sheetData>
+${opc && opc.filtro ? `<autoFilter ref="${dim}"/>` : ''}
+<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>
+<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+  }
+  function gerarXLSX(linhas, cols, todas) {
+    const ST = { int: 4, grau: 2, metro: 3 };
+    // Aba 1: Unidades
+    const dados = linhas.map((e) => cols.map((c) => { const v = c.v(e); if (v == null || v === '') return null; if (c.fmt === 'link') return { v, t: 'link' }; if (typeof v === 'number') return { v, t: 'n', st: ST[c.fmt] }; return { v, t: 's' }; }));
+    const aba1 = folhaXML(cols.map((c) => c.l), dados, cols.map((c) => c.w), { congelar: true, filtro: true });
+    // Aba 2: Resumo DDZ x tipo
+    const ddzs = [...new Set(linhas.map((e) => e.p.DDZ || 'Sem DDZ'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const tipos = TIPOS.map((t) => t.k).filter((k) => linhas.some((e) => e.tipo === k));
+    const cont = (d, t) => linhas.filter((e) => (e.p.DDZ || 'Sem DDZ') === d && (!t || e.tipo === t)).length;
+    const res = ddzs.map((d) => [{ v: nomeDDZ(d), t: 's' }, ...tipos.map((t) => ({ v: cont(d, t), t: 'n', st: 4 })), { v: cont(d), t: 'n', st: 5 }]);
+    res.push([{ v: 'Total', t: 's', st: 5 }, ...tipos.map((t) => ({ v: linhas.filter((e) => e.tipo === t).length, t: 'n', st: 5 })), { v: linhas.length, t: 'n', st: 5 }]);
+    const aba2 = folhaXML(['DDZ', ...tipos, 'Total'], res, [20, ...tipos.map(() => 16), 10], { congelar: true });
+    // Aba 3: Sobre
+    const filtros = todas ? ['Nenhum (exportação completa)'] : (descricaoFiltros().length ? descricaoFiltros() : ['Nenhum']);
+    const sobre = [
+      ['Título', 'SEMED na Palma da Mão — unidades educacionais'],
+      ['Gerado em', new Date().toLocaleString('pt-BR')],
+      ['Unidades na tabela', String(linhas.length) + ' de ' + E.length],
+      ['Filtros', filtros.join(' · ')],
+      ['Ordenação', (ORDENS.find((o) => o.k === R.ordem) || ORDENS[0]).l],
+      ['Dados atualizados em', DATA_DADOS],
+      ['Fonte', 'SEMED_NA_PALMA_DA_MAO.gdb (cadastro SEMED, bairros pelo vetor oficial, DDZ pela tabela de vínculo)'],
+      ['Datum', 'SIRGAS 2000'],
+      ['Latitude / Longitude', 'Graus decimais, SIRGAS 2000 (EPSG:4674)'],
+      ['UTM 20S', 'SIRGAS 2000 / UTM zona 20S (EPSG:31980): MC -63°, k0 0,9996, FE 500 000 m, FN 10 000 000 m'],
+      ['semef_SIR2000', 'SIRGAS 2000 / Transversa de Mercator: MC -60°, k0 0,999995, FE 400 000 m, FN 5 000 000 m (padrão SEMEF)'],
+      ['Aplicativo', linkApp({}) || URL_PUBLICA],
+      ['Elaboração', 'DGTI - Geotecnologia · SEMED Manaus']
+    ].map(([a, b]) => [{ v: a, t: 's', st: 5 }, { v: b, t: 's' }]);
+    const aba3 = folhaXML(['Item', 'Informação'], sobre, [24, 110], { semGrade: true });
+
+    const abas = ['Unidades', 'Resumo por DDZ', 'Sobre'];
+    const files = {
+      '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${abas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+      '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+      'docProps/core.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>SEMED na Palma da Mão — unidades educacionais</dc:title><dc:creator>DGTI - Geotecnologia · SEMED Manaus</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`,
+      'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${abas.map((n, i) => `<sheet name="${xmlEsc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Unidades'!$A$1:$${colLetra(cols.length - 1)}$${linhas.length + 1}</definedName></definedNames></workbook>`,
+      'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${abas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${abas.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+      'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="0.000000"/><numFmt numFmtId="165" formatCode="#,##0.000"/></numFmts>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><u/><sz val="11"/><color rgb="FF1E3A8A"/><name val="Calibri"/><family val="2"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="7">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`
+    };
+    [aba1, aba2, aba3].forEach((x, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = x; });
+    return new Blob([zipStore(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  // ZIP sem compressão (método "store") com CRC-32 — suficiente para a planilha.
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zipStore(files) {
+    const enc = new TextEncoder(), partes = [], central = []; let off = 0;
+    const d = new Date(), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    Object.keys(files).forEach((nome) => {
+      const nb = enc.encode(nome), db = enc.encode(files[nome]), crc = crc32(db);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, tm, true); h.setUint16(12, dt, true); h.setUint32(14, crc, true); h.setUint32(18, db.length, true); h.setUint32(22, db.length, true);
+      h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+      partes.push(new Uint8Array(h.buffer), nb, db);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, tm, true); c.setUint16(14, dt, true); c.setUint32(16, crc, true); c.setUint32(20, db.length, true); c.setUint32(24, db.length, true);
+      c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nb);
+      off += 30 + nb.length + db.length;
+    });
+    const tamC = central.reduce((s, x) => s + x.length, 0);
+    const fim = new DataView(new ArrayBuffer(22));
+    fim.setUint32(0, 0x06054b50, true); fim.setUint16(8, Object.keys(files).length, true); fim.setUint16(10, Object.keys(files).length, true);
+    fim.setUint32(12, tamC, true); fim.setUint32(16, off, true);
+    return new Blob([...partes, ...central, new Uint8Array(fim.buffer)]);
+  }
+
+  // eventos do painel de relatórios
+  function ligarRelatorios() {
+    const box = $('#rpt');
+    let tTexto;
+    box.addEventListener('click', (ev) => {
+      if (ev.target === box) { fecharRelatorios(); return; }
+      const el = ev.target.closest('button[data-r]'); if (!el) return;
+      const r = el.dataset.r;
+      if (r === 'fechar') fecharRelatorios();
+      else if (r === 'limpar') { limparFiltrosR(); renderRelatorios(); }
+      else if (r === 'mostrar-filtros') { R.filtrosAbertos = !R.filtrosAbertos; renderRelatorios(); }
+      else if (r === 'limpar-faceta') { ev.preventDefault(); R[el.dataset.f].clear(); renderRelatorios(); }
+      else if (r === 'do-mapa') { limparFiltrosR(); trazerFiltrosMapa(); renderRelatorios(); toast('Filtros do mapa aplicados à tabela.'); }
+      else if (r === 'cols') {
+        const p = el.dataset.p;
+        const sets = { padrao: RCOLS.filter((c) => c.on).map((c) => c.k), todas: RCOLS.map((c) => c.k), contato: ['SIGEAM', 'NOME', 'TIPO', 'DDZ', 'BAIRRO', 'ENDERECO', 'TELEFONE', 'CELULAR'], coord: ['SIGEAM', 'NOME', 'TIPO', 'DDZ', 'BAIRRO', 'LATITUDE', 'LONGITUDE', 'UTM20S_E', 'UTM20S_N', 'SEMEF_E', 'SEMEF_N'] };
+        R.cols = new Set(sets[p]); if (p === 'coord') R.fmt = 'csvsig';
+        renderRelatorios();
+      } else if (r === 'exportar') exportar(false);
+      else if (r === 'tudo') exportar(true);
+    });
+    box.addEventListener('change', (ev) => {
+      const el = ev.target; const r = el.dataset && el.dataset.r; if (!r) return;
+      if (r === 'faceta') { const s = R[el.dataset.f]; if (el.checked) s.add(el.value); else s.delete(el.value); }
+      else if (r === 'pend') R.pend = el.value;
+      else if (r === 'area') { R.area = el.checked; R.areaBB = map.getBounds(); }
+      else if (r === 'col') { if (el.checked) R.cols.add(el.value); else R.cols.delete(el.value); }
+      else if (r === 'ordem') R.ordem = el.value;
+      else if (r === 'fmt') { R.fmt = el.value; armazem.set('semed-rpt-fmt', R.fmt); }
+      renderRelatorios();
+    });
+    box.addEventListener('input', (ev) => {
+      const el = ev.target;
+      if (el.id === 'rpt-texto') { clearTimeout(tTexto); tTexto = setTimeout(() => { R.texto = el.value.trim(); renderRelatorios(); }, 180); }
+      if (el.id === 'rpt-bbusca') { R.bbusca = el.value; renderRelatorios(); }
+    });
+  }
+
   /* ================= COMPARTILHAR ================= */
   function compartilhar() {
     const e = S.escola; if (!e) return;
@@ -936,6 +1349,8 @@
   $('#bt-imprimir').addEventListener('click', abrirRelatorio);
   $('#bt-cartoes').addEventListener('click', alternarCartoes);
   $('#bt-limpar-tudo').addEventListener('click', limparTudo);
+  $('#bt-relatorios').addEventListener('click', abrirRelatorios);
+  ligarRelatorios();
   aplicarRecolhido();
   $('#bt-camadas').addEventListener('click', () => { S.vista = S.vista === 'camadas' && !S.painelRecolhido ? null : 'camadas'; if (S.painelRecolhido) alternarPainel(true); renderAbas(); renderPainel(); });
   $('#bt-sobre').addEventListener('click', () => { S.vista = S.vista === 'sobre' && !S.painelRecolhido ? null : 'sobre'; if (S.painelRecolhido) alternarPainel(true); renderPainel(); });
@@ -958,7 +1373,7 @@
   });
   document.addEventListener('keydown', (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); inp.focus(); inp.select(); }
-    if (ev.key === 'Escape') { if (!$('#rel-modal').hidden) fecharRelatorio(); else if (S.medindo) alternarMedir(); }
+    if (ev.key === 'Escape') { if (!$('#rpt').hidden) fecharRelatorios(); else if (!$('#rel-modal').hidden) fecharRelatorio(); else if (S.medindo) alternarMedir(); }
   });
   window.addEventListener('resize', () => { ajustarLayout(); medirSheet(); if (!$('#rel-modal').hidden) escalarFolha(); });
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => ajustarLayout()); ro.observe($('#barra-topo')); ro.observe($('#legenda-filtro')); }
